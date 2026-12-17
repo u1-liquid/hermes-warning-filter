@@ -115,12 +115,13 @@ def register(ctx):
     class FilteredRelay(WarningFilter, RelayAdapter):
         _patterns = patterns
 
-        async def send_for_platform(self, logical_platform, chat_id, content, reply_to=None, metadata=None):
+        async def send_for_platform(self, logical_platform, chat_id, content, reply_to=None, metadata=None,
+                                    **kwargs):
             result = self._filtered(content)
             if result is not None:
                 return result
             return await super().send_for_platform(logical_platform, chat_id, content,
-                                                  reply_to=reply_to, metadata=metadata)
+                                                  reply_to=reply_to, metadata=metadata, **kwargs)
 
     def relay_factory(config):
         # Resolve in the consuming profile, including URLs provisioned after discovery.

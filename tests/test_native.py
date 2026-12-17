@@ -249,6 +249,8 @@ class NativeTests(unittest.TestCase):
                 print('FINAL CONTROLS', name, 'HOME', self.home, 'ROWS', rows(), 'TRANSPORT', io.calls, flush=True)
 
             class RejectOnce(Recorder):
+                _identities = [('slack', 'synthetic-bot')]
+
                 async def send_outbound(self, action, *, platform=None):
                     result = await super().send_outbound(action, platform=platform)
                     if len(self.calls) <= 2:
@@ -260,6 +262,8 @@ class NativeTests(unittest.TestCase):
             runner = Runner(live)
             live.gateway_runner = runner
             e = event('real-rejection')
+            e.source.scope_id = 'T_TEST'
+            e.source.user_id = 'U_TEST'
             result, owner = await live.send_final_ledgered(e, e.message_id, 'recover ordinary', {'thread_id': '9'}, reply_to='9')
             self.assertFalse(result.success)
             self.assertIn(('recover ordinary', 'failed'), rows())
@@ -268,7 +272,12 @@ class NativeTests(unittest.TestCase):
             claims, count = await recover(runner)
             self.assertEqual(count, 1)
             self.assertEqual(claims[0]['marker'], RECONNECTED_MARKER)
+            self.assertEqual(len(io.calls), 3)
+            self.assertEqual(io.calls[-1][1]['metadata']['thread_id'], '9')
             self.assertEqual(io.calls[-1][1]['content'], RECONNECTED_MARKER + 'recover ordinary')
+            if 'routing_metadata' in claims[0]:
+                self.assertEqual(io.calls[-1][1]['metadata']['scope_id'], 'T_TEST')
+                self.assertEqual(io.calls[-1][1]['metadata']['user_id'], 'U_TEST')
             self.assertIn(('recover ordinary', 'delivered'), rows())
             self.assertEqual(pending_retries(), [])
             self.assertTrue(e._gateway_marker_released.is_set())
